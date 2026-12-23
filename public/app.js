@@ -19,7 +19,6 @@ const CUES = [
   'arrive somewhere',
   'hear my name',
   'open a door',
-  'feel rushed',
   'type a message',
   'see an animal',
   'sit down',
