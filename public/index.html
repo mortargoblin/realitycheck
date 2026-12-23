@@ -16,6 +16,11 @@
       <p id="streak"></p>
     </header>
 
+    <section class="cue" aria-label="Today's cue">
+      <p id="cue"></p>
+      <button id="edit-cues" type="button"></button>
+    </section>
+
     <button id="moon" type="button" aria-label="Log a reality check">
       <svg viewBox="-100 -100 200 200" aria-hidden="true">
         <defs>
@@ -49,6 +54,27 @@
       <ol id="days"></ol>
     </section>
   </main>
+
+  <dialog id="cue-dialog" aria-labelledby="cue-title">
+    <form id="cue-form">
+      <h2 id="cue-title">When will you check?</h2>
+      <p class="help">Pick 3 to 5 moments from your usual day. One is shown each day, in turn.</p>
+      <fieldset>
+        <legend>When I…</legend>
+        <div id="cue-options"></div>
+      </fieldset>
+      <label for="custom-cue">Or add your own: when I…</label>
+      <div class="add">
+        <input id="custom-cue" type="text" maxlength="60" autocomplete="off" autocapitalize="none" enterkeyhint="done" placeholder="feed the cat">
+        <button id="add-cue" type="button">Add</button>
+      </div>
+      <p id="cue-message" role="status"></p>
+      <div class="actions">
+        <button id="cancel-cues" type="button">Cancel</button>
+        <button class="primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
   <script src="app.js"></script>
 </body>
 </html>

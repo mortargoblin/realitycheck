@@ -1,6 +1,18 @@
 'use strict';
 
 const KEY = 'realitycheck.v1';
+const CUES_KEY = 'realitycheck.cues.v1';
+const MAX_CUES = 5;
+const SUGGESTED_CUES = [
+  'walk through a doorway',
+  'wash my hands',
+  'unlock my phone',
+  'check the time',
+  'see my reflection',
+  'switch on a light',
+  'get a drink',
+  'sit down',
+];
 const TARGET = 15;
 const HISTORY_DAYS = 28;
 const RADIUS = 96;
@@ -27,6 +39,28 @@ function load() {
   } catch {
     return {};
   }
+}
+
+function loadCues() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CUES_KEY));
+    if (!Array.isArray(raw)) return [];
+    const cues = raw.filter((cue) => typeof cue === 'string').map(cleanCue).filter(Boolean);
+    return [...new Set(cues)].slice(0, MAX_CUES);
+  } catch {
+    return [];
+  }
+}
+
+// Cues complete the sentence "When I ...", so drop a repeated opening and end punctuation.
+function cleanCue(text) {
+  return text.trim().replace(/\s+/g, ' ').replace(/^when i\s+/i, '').replace(/[\s.,;!]+$/, '').slice(0, 60);
+}
+
+// Moves to the next cue each calendar day.
+function cueFor(date, cues) {
+  const day = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+  return cues[day % cues.length];
 }
 
 function changeToday(delta) {
@@ -113,6 +147,76 @@ function renderHistory(data) {
   }));
 }
 
+function renderCue(today) {
+  const cues = loadCues();
+  $('cue').textContent = cues.length
+    ? `When I ${cueFor(today, cues)}, I do a reality check.`
+    : 'Link your checks to moments in your day.';
+  $('edit-cues').textContent = cues.length ? 'Edit' : 'Choose';
+  $('edit-cues').setAttribute('aria-label', cues.length ? 'Edit cues' : 'Choose cues');
+}
+
+const cueBoxes = () => [...$('cue-options').querySelectorAll('input')];
+const chosenCues = () => cueBoxes().filter((box) => box.checked).map((box) => box.value);
+
+function limitCues() {
+  const count = chosenCues().length;
+  for (const box of cueBoxes()) box.disabled = !box.checked && count >= MAX_CUES;
+  $('cue-message').textContent = `${count} of ${MAX_CUES} chosen`;
+}
+
+function addCueOption(cue, checked) {
+  const label = document.createElement('label');
+  const box = document.createElement('input');
+  const text = document.createElement('span');
+  box.type = 'checkbox';
+  box.value = cue;
+  box.checked = checked;
+  text.textContent = cue;
+  label.append(box, text);
+  $('cue-options').append(label);
+}
+
+function openCues() {
+  const cues = loadCues();
+  $('cue-options').replaceChildren();
+  for (const cue of new Set([...SUGGESTED_CUES, ...cues])) addCueOption(cue, cues.includes(cue));
+  $('custom-cue').value = '';
+  limitCues();
+  $('cue-dialog').showModal();
+  $('cue-dialog').scrollTop = 0;
+}
+
+// Returns false if the typed cue could not be added.
+function addCustomCue() {
+  const cue = cleanCue($('custom-cue').value);
+  if (cue) {
+    const existing = cueBoxes().find((box) => box.value.toLowerCase() === cue.toLowerCase());
+    if (!existing?.checked && chosenCues().length >= MAX_CUES) {
+      $('cue-message').textContent = `You can have up to ${MAX_CUES}. Untick one to add this.`;
+      return false;
+    }
+    if (existing) existing.checked = true;
+    else addCueOption(cue, true);
+  }
+  $('custom-cue').value = '';
+  limitCues();
+  return true;
+}
+
+function saveCues(event) {
+  event.preventDefault();
+  if (!addCustomCue()) return;
+  try {
+    localStorage.setItem(CUES_KEY, JSON.stringify(chosenCues()));
+  } catch {
+    $('cue-message').textContent = 'Your cues could not be saved. Check that your browser allows site data.';
+    return;
+  }
+  $('cue-dialog').close();
+  render();
+}
+
 let renderedDay = '';
 
 function render() {
@@ -130,6 +234,7 @@ function render() {
     : count < TARGET ? `${TARGET - count} to go` : 'Target reached';
   $('undo').disabled = count === 0;
   $('moon').classList.toggle('full', count >= TARGET);
+  renderCue(today);
   sweepTo(phase(count));
   renderHistory(data);
 }
@@ -144,6 +249,16 @@ $('undo').addEventListener('click', () => {
   if (dayKey(daysAgo(0)) !== renderedDay) return render();
   changeToday(-1);
 });
+$('edit-cues').addEventListener('click', openCues);
+$('cancel-cues').addEventListener('click', () => $('cue-dialog').close());
+$('add-cue').addEventListener('click', addCustomCue);
+$('custom-cue').addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  event.preventDefault();
+  addCustomCue();
+});
+$('cue-options').addEventListener('change', limitCues);
+$('cue-form').addEventListener('submit', saveCues);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) render();
 });
