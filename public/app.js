@@ -1,17 +1,68 @@
 'use strict';
 
 const KEY = 'realitycheck.v1';
-const CUES_KEY = 'realitycheck.cues.v1';
-const MAX_CUES = 5;
-const SUGGESTED_CUES = [
-  'walk through a doorway',
-  'wash my hands',
-  'unlock my phone',
+// Each completes "When I ...". Keep the length off multiples of 7 so cues don't stick to a weekday.
+const CUES = [
+  'walk into a room',
+  'look at my phone',
+  'talk to someone',
+  'read a sign or a message',
+  'notice something odd',
+  'look at my hands',
+  'step outside',
   'check the time',
+  'feel a strong emotion',
   'see my reflection',
+  'go up or down stairs',
+  'see a familiar face',
+  'look for something',
   'switch on a light',
-  'get a drink',
+  'arrive somewhere',
+  'hear my name',
+  'open a door',
+  'feel rushed',
+  'type a message',
+  'see an animal',
   'sit down',
+  'think of someone from my past',
+  'look out of a window',
+  'hear an unexpected sound',
+  'pick something up',
+  'walk down a corridor',
+  'laugh',
+  'look up at the sky',
+  'get dressed',
+  'forget what I was doing',
+  'see a stranger',
+  'get into a vehicle',
+  'eat something',
+  'feel confused',
+  'look at a photo',
+  'enter a shop',
+  'hear music',
+  'drop or spill something',
+  'wait for someone',
+  'see water',
+  'feel nervous',
+  'use the bathroom',
+  'lose track of time',
+  'look in a bag or a pocket',
+  'walk somewhere familiar',
+  'get up from a chair',
+  'see a crowd',
+  'remember something suddenly',
+  'turn a corner',
+  'have trouble with a device',
+  'feel embarrassed',
+  'look down at my feet',
+  'hear someone laugh',
+  'cross a street',
+  'find something I had lost',
+  'see something broken',
+  'lie down',
+  'try to remember a name',
+  'stand in a doorway',
+  'feel surprised',
 ];
 const TARGET = 15;
 const HISTORY_DAYS = 28;
@@ -41,26 +92,10 @@ function load() {
   }
 }
 
-function loadCues() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(CUES_KEY));
-    if (!Array.isArray(raw)) return [];
-    const cues = raw.filter((cue) => typeof cue === 'string').map(cleanCue).filter(Boolean);
-    return [...new Set(cues)].slice(0, MAX_CUES);
-  } catch {
-    return [];
-  }
-}
-
-// Cues complete the sentence "When I ...", so drop a repeated opening and end punctuation.
-function cleanCue(text) {
-  return text.trim().replace(/\s+/g, ' ').replace(/^when i\s+/i, '').replace(/[\s.,;!]+$/, '').slice(0, 60);
-}
-
 // Moves to the next cue each calendar day.
-function cueFor(date, cues) {
+function cueFor(date) {
   const day = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
-  return cues[day % cues.length];
+  return CUES[day % CUES.length];
 }
 
 function changeToday(delta) {
@@ -147,76 +182,6 @@ function renderHistory(data) {
   }));
 }
 
-function renderCue(today) {
-  const cues = loadCues();
-  $('cue').textContent = cues.length
-    ? `When I ${cueFor(today, cues)}, I do a reality check.`
-    : 'Link your checks to moments in your day.';
-  $('edit-cues').textContent = cues.length ? 'Edit' : 'Choose';
-  $('edit-cues').setAttribute('aria-label', cues.length ? 'Edit cues' : 'Choose cues');
-}
-
-const cueBoxes = () => [...$('cue-options').querySelectorAll('input')];
-const chosenCues = () => cueBoxes().filter((box) => box.checked).map((box) => box.value);
-
-function limitCues() {
-  const count = chosenCues().length;
-  for (const box of cueBoxes()) box.disabled = !box.checked && count >= MAX_CUES;
-  $('cue-message').textContent = `${count} of ${MAX_CUES} chosen`;
-}
-
-function addCueOption(cue, checked) {
-  const label = document.createElement('label');
-  const box = document.createElement('input');
-  const text = document.createElement('span');
-  box.type = 'checkbox';
-  box.value = cue;
-  box.checked = checked;
-  text.textContent = cue;
-  label.append(box, text);
-  $('cue-options').append(label);
-}
-
-function openCues() {
-  const cues = loadCues();
-  $('cue-options').replaceChildren();
-  for (const cue of new Set([...SUGGESTED_CUES, ...cues])) addCueOption(cue, cues.includes(cue));
-  $('custom-cue').value = '';
-  limitCues();
-  $('cue-dialog').showModal();
-  $('cue-dialog').scrollTop = 0;
-}
-
-// Returns false if the typed cue could not be added.
-function addCustomCue() {
-  const cue = cleanCue($('custom-cue').value);
-  if (cue) {
-    const existing = cueBoxes().find((box) => box.value.toLowerCase() === cue.toLowerCase());
-    if (!existing?.checked && chosenCues().length >= MAX_CUES) {
-      $('cue-message').textContent = `You can have up to ${MAX_CUES}. Untick one to add this.`;
-      return false;
-    }
-    if (existing) existing.checked = true;
-    else addCueOption(cue, true);
-  }
-  $('custom-cue').value = '';
-  limitCues();
-  return true;
-}
-
-function saveCues(event) {
-  event.preventDefault();
-  if (!addCustomCue()) return;
-  try {
-    localStorage.setItem(CUES_KEY, JSON.stringify(chosenCues()));
-  } catch {
-    $('cue-message').textContent = 'Your cues could not be saved. Check that your browser allows site data.';
-    return;
-  }
-  $('cue-dialog').close();
-  render();
-}
-
 let renderedDay = '';
 
 function render() {
@@ -234,7 +199,7 @@ function render() {
     : count < TARGET ? `${TARGET - count} to go` : 'Target reached';
   $('undo').disabled = count === 0;
   $('moon').classList.toggle('full', count >= TARGET);
-  renderCue(today);
+  $('cue').textContent = `When I ${cueFor(today)}, I do a reality check.`;
   sweepTo(phase(count));
   renderHistory(data);
 }
@@ -249,16 +214,6 @@ $('undo').addEventListener('click', () => {
   if (dayKey(daysAgo(0)) !== renderedDay) return render();
   changeToday(-1);
 });
-$('edit-cues').addEventListener('click', openCues);
-$('cancel-cues').addEventListener('click', () => $('cue-dialog').close());
-$('add-cue').addEventListener('click', addCustomCue);
-$('custom-cue').addEventListener('keydown', (event) => {
-  if (event.key !== 'Enter' || event.isComposing) return;
-  event.preventDefault();
-  addCustomCue();
-});
-$('cue-options').addEventListener('change', limitCues);
-$('cue-form').addEventListener('submit', saveCues);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) render();
 });
